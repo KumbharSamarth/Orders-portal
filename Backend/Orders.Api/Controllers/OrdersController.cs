@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using Orders.Api.Models;
 using Orders.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Orders.Api.Controllers;
 
+[Authorize]  
 [ApiController]
 [Route("api/[controller]")]            // URL becomes /api/orders
 public class OrdersController : ControllerBase
@@ -44,7 +46,7 @@ public class OrdersController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(Order order)
     {
-        var created = await _service.CreateAsync(order, user: null); // real user after OAuth
+        var created = await _service.CreateAsync(order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name); // real user after OAuth
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
@@ -52,7 +54,7 @@ public class OrdersController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, Order order)
     {
-        var ok = await _service.UpdateAsync(id, order, user: null);
+        var ok = await _service.UpdateAsync(id, order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name);
         return ok ? NoContent() : Conflict("Order not found or was modified by someone else.");
     }
 
