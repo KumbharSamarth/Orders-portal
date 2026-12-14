@@ -44,12 +44,14 @@ public class OrdersController : ControllerBase
     }
 
     // POST /api/orders
-    [HttpPost]
     [Authorize(Policy = "CanEdit")]
+    [HttpPost]
     public async Task<IActionResult> Create(Order order)
     {
-        var created = await _service.CreateAsync(order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name); // real user after OAuth
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        var (created, error) = await _service.CreateAsync(order, CurrentUser);
+        return created is null
+            ? Conflict(new { message = error })
+            : CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
     // PUT /api/orders/{id}

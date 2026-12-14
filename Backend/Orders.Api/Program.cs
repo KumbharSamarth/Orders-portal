@@ -3,11 +3,14 @@ using Orders.Api.Models;
 using Orders.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
+using Orders.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<MongoDbSettings>(builder.Configuration.GetSection("MongoDb"));
-builder.Services.AddSingleton<OrderService>();   // one instance for the whole app
+builder.Services.AddDbContext<OrdersDbContext>(o =>
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
+builder.Services.AddScoped<OrderService>();   // Scoped, because DbContext is per request
 
 builder.Services.AddControllers()
     .AddJsonOptions(o =>
@@ -33,7 +36,11 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();    
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy("CanEdit",   p => p.RequireRole("Admin", "Technician"));
+    o.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+});  
 
 var app = builder.Build();
 
