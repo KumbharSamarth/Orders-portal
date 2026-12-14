@@ -42,6 +42,7 @@ builder.Services.AddAuthorization(o =>
 {
     o.AddPolicy("CanEdit",   p => p.RequireRole("Admin", "Technician"));
     o.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+    o.AddPolicy("CanIngest", p => p.RequireRole("Admin", "Integration"));
 });  
 
 var app = builder.Build();
