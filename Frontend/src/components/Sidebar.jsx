@@ -13,6 +13,7 @@ const menu = [
       { label: 'Manual Orders', to: '/orders/manual' },
       { label: 'Archived Orders', to: '/orders/archived' },
       { label: 'Cancelled Orders', to: '/orders/cancelled' },
+      { label: 'Verified Orders', to: '/orders/verified' },
       { label: 'Accessioned Orders', to: '/orders/accessioned' },
     ],
   },

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Orders.Api.Models;
 using Orders.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace Orders.Api.Controllers;
 
@@ -55,11 +56,62 @@ public class OrdersController : ControllerBase
     public async Task<IActionResult> Update(string id, Order order)
     {
         var ok = await _service.UpdateAsync(id, order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name);
-        return ok ? NoContent() : Conflict("Order not found or was modified by someone else.");
+        return ok ? NoContent() : Conflict(new { message = "Order was changed by someone else, can't be edited, or the accession number already exists." });
     }
 
     // DELETE /api/orders/{id}
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id) =>
         await _service.SoftDeleteAsync(id) ? NoContent() : NotFound();
-}
+
+    // Who is logged in? "sub" is the Auth0 user id inside the token
+    private string? CurrentUser =>
+        User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+    [HttpPost("{id}/verify")]
+    public async Task<IActionResult> Verify(string id) =>
+        await _service.VerifyAsync(id, CurrentUser)
+            ? NoContent() : Conflict(new { message = "Order not found or not pending." });
+
+    [HttpPost("{id}/flag")]
+    public async Task<IActionResult> Flag(string id, FlagRequest req) =>
+        await _service.SetFlagAsync(id, req.Flagged, req.Reason, CurrentUser)
+            ? NoContent() : NotFound();
+
+    [HttpPost("{id}/notes")]
+    public async Task<IActionResult> AddNote(string id, NoteRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Text)) return BadRequest("Note text is required.");
+        return await _service.AddNoteAsync(id, req.Text.Trim(), CurrentUser)
+            ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id}/accession")]
+    public async Task<IActionResult> Accession(string id, AccessionRequest req)
+    {
+        var (ok, error) = await _service.AccessionAsync(id, req.AccessionNumber, CurrentUser);
+        return ok ? NoContent() : Conflict(new { message = error });
+    }
+
+    [HttpPost("{id}/cancel")]
+    public async Task<IActionResult> Cancel(string id, CancelRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Reason))
+            return BadRequest(new { message = "Cancel reason is required." });
+
+        return await _service.CancelAsync(id, req.Reason.Trim(), CurrentUser)
+            ? NoContent()
+            : Conflict(new { message = "Only Pending or Verified orders can be cancelled." });
+    }
+
+    [HttpPost("{id}/archive")]
+    public async Task<IActionResult> Archive(string id) =>
+        await _service.ArchiveAsync(id, CurrentUser)
+            ? NoContent()
+            : Conflict(new { message = "Only Accessioned or Cancelled orders can be archived." });
+    }
+
+public record FlagRequest(bool Flagged, string? Reason);
+public record NoteRequest(string Text);
+public record AccessionRequest(string? AccessionNumber);
+public record CancelRequest(string Reason);
