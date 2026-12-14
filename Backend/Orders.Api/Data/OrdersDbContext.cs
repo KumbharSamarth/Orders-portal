@@ -61,6 +61,11 @@ public class OrdersDbContext : DbContext
 
             e.Property(o => o.Version).IsConcurrencyToken();
             e.HasQueryFilter(o => !o.IsDeleted);
+
+            e.Property(o => o.ExternalOrderId).HasMaxLength(100);
+            e.Property(o => o.SourceSystem).HasMaxLength(100);
+            // Same external id can't be submitted twice by the same system
+            e.HasIndex(o => new { o.SourceSystem, o.ExternalOrderId }).IsUnique();
         });
 
         b.Entity<OrderPayment>(e =>
