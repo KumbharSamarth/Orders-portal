@@ -101,6 +101,15 @@ public class OrderService
             OrderId = order.Id, Status = OrderStatus.Pending, ChangedBy = user
         });
 
+        foreach (var i in order.Issues)
+        {
+            i.Id = Guid.NewGuid();
+            i.OrderId = order.Id;
+            i.IsResolved = false;
+            i.CreatedBy = user;
+            i.CreatedAt = DateTime.UtcNow;
+        }
+
         _db.Orders.Add(order);
         try
         {
@@ -287,4 +296,30 @@ public class OrderService
 
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is PostgresException { SqlState: "23505" };
+
+
+    //Issues
+    public async Task<bool> AddIssueAsync(string id, Issue issue, string? user)
+    {
+        if (!Guid.TryParse(id, out var guid)) return false;
+        if (!await _db.Orders.AnyAsync(o => o.Id == guid)) return false;
+
+        issue.Id = Guid.NewGuid();
+        issue.OrderId = guid;
+        issue.IsResolved = false;
+        issue.CreatedBy = user;
+        issue.CreatedAt = DateTime.UtcNow;
+        _db.Issues.Add(issue);
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> ResolveIssueAsync(string id, string issueId)
+    {
+        if (!Guid.TryParse(id, out var oid) || !Guid.TryParse(issueId, out var iid)) return false;
+        var rows = await _db.Issues
+            .Where(i => i.Id == iid && i.OrderId == oid)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.IsResolved, true));
+        return rows == 1;
+    }
 }

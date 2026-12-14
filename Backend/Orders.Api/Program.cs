@@ -19,6 +19,8 @@ builder.Services.AddControllers()
 builder.Services.AddCors(o => o.AddPolicy("Frontend", p =>
     p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod())); // allow React
 
+builder.Services.AddScoped<DocumentService>();
+
 var auth0Domain = builder.Configuration["Auth0:Domain"];
 
 builder.Services

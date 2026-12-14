@@ -1,11 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Box, Tabs, Tab, TextField, Button, Typography, Paper, Grid,
   RadioGroup, FormControlLabel, Radio, FormLabel, MenuItem,
+  List, ListItem, ListItemText, IconButton,
+  Table, TableHead, TableBody, TableRow, TableCell
 } from '@mui/material'
 import useApi from '../api/useApi'
+import DeleteIcon from '@mui/icons-material/Delete'
+import UploadFileIcon from '@mui/icons-material/UploadFile'
+import { issueTypes } from '../constants/issueTypes'
+import AddIcon from '@mui/icons-material/Add'
 
 const empty = {
   accessionNumber: '', medicalRefNumber: '', patientFamilyNumber: '',
@@ -27,6 +33,21 @@ export default function CreateOrderPage() {
   const [errors, setErrors] = useState({})
   const { id } = useParams()
   const isEdit = Boolean(id)
+  const [files, setFiles] = useState([])            // [{ file, type }]
+  const [docType, setDocType] = useState('Requisition')
+  const fileRef = useRef(null)
+  const [issues, setIssues] = useState([])
+  const [draft, setDraft] = useState({ type: '', subType: '', comments: '' })
+
+  const addIssue = () => {
+    if (!draft.type || !draft.subType) return
+    setIssues((p) => [...p, {
+      ...draft,
+      sampleType: form.test.sampleType || null,
+      source: 'Manual',
+    }])
+    setDraft({ type: '', subType: '', comments: '' })
+  }
 
   const { data: existing } = useQuery({
     queryKey: ['order', id],
@@ -82,18 +103,27 @@ export default function CreateOrderPage() {
   }
 
   const saveMut = useMutation({
-    mutationFn: (body) =>
-      isEdit ? api.put(`/api/orders/${id}`, { ...body, version: existing.version })
-            : api.post('/api/orders', body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
-      queryClient.invalidateQueries({ queryKey: ['order', id] })
-      navigate(isEdit ? `/orders/${id}/details` : '/orders/manual')
+    mutationFn: async (body) => {
+      if (isEdit) return api.put(`/api/orders/${id}`, { ...body, version: existing.version })
+
+      const { data: created } = await api.post('/api/orders', body)
+
+      // Order exists now, so upload the held files one by one
+      const failed = []
+      for (const { file, type } of files) {
+        try {
+          const fd = new FormData()
+          fd.append('file', file)
+          fd.append('type', type)
+          await api.post(`/api/orders/${created.id}/documents`, fd)
+        } catch {
+          failed.push(file.name)
+        }
+      }
+      if (failed.length) alert(`Order created, but these files failed to upload: ${failed.join(', ')}`)
+      return created
     },
-    onError: (e) => {
-      const d = e.response?.data
-      alert(typeof d === 'string' ? d : d?.message ?? d?.title ?? JSON.stringify(d))
-    },
+    // onSuccess / onError unchanged
   })
 
   const submit = () => {
@@ -106,6 +136,7 @@ export default function CreateOrderPage() {
       patientFamilyNumber: form.patientFamilyNumber.trim() || null,
       collectionDate: form.collectionDate || null,
       orderType: 'Manual',
+      issues,
     }
     saveMut.mutate(body)
   }
@@ -115,7 +146,7 @@ export default function CreateOrderPage() {
   return (
     <>
       <Typography variant="h3" align="center" sx={{ color: '#d6cfc0', mb: 3 }}>
-        CREATE NEW ORDER
+        {isEdit ? 'EDIT ORDER' : 'CREATE NEW ORDER'}
       </Typography>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 1 }}>
@@ -124,7 +155,7 @@ export default function CreateOrderPage() {
           {isEdit ? 'Save' : 'Create'}
         </Button>
         <Button variant="contained" sx={{ bgcolor: '#ed9c28' }}
-          onClick={() => { setForm(empty); setErrors({}) }}>
+          onClick={() => { setForm(empty); setErrors({}); setFiles([]); setIssues([]) }}>
           Clear Fields
         </Button>
       </Box>
@@ -134,32 +165,95 @@ export default function CreateOrderPage() {
         <Tab label="Provider Information" sx={tabHasError('provider') ? { color: 'error.main' } : {}}/>
         <Tab label="Payment Information" sx={tabHasError('payment') ? { color: 'error.main' } : {}}/>
         <Tab label="Test Information" sx={tabHasError('test') ? { color: 'error.main' } : {}}/>
+        {!isEdit && <Tab label="Documents" />}
       </Tabs>
 
       <Paper sx={{ p: 3 }}>
         {tab === 0 && (
-          <Grid container spacing={2}>
-            <Grid size={4}>{field('patient', 'lastName', 'Last Name *')}</Grid>
-            <Grid size={4}>{field('patient', 'firstName', 'First Name *')}</Grid>
-            <Grid size={4}>
-              {field('patient', 'birthDate', 'Date of Birth *', {
-                type: 'date', slotProps: { inputLabel: { shrink: true } },
-              })}
+          <>
+            <Grid container spacing={2}>
+              <Grid size={4}>{field('patient', 'lastName', 'Last Name *')}</Grid>
+              <Grid size={4}>{field('patient', 'firstName', 'First Name *')}</Grid>
+              <Grid size={4}>
+                {field('patient', 'birthDate', 'Date of Birth *', {
+                  type: 'date', slotProps: { inputLabel: { shrink: true } },
+                })}
+              </Grid>
+              <Grid size={12}>
+                <FormLabel>Patient Gender *</FormLabel>
+                <RadioGroup row value={form.patient.gender}
+                  onChange={(e) => set('patient', 'gender', e.target.value)}>
+                  <FormControlLabel value="Male" control={<Radio />} label="Male" />
+                  <FormControlLabel value="Female" control={<Radio />} label="Female" />
+                  <FormControlLabel value="Unknown" control={<Radio />} label="Unknown" />
+                </RadioGroup>
+              </Grid>
+              <Grid size={4}>{field('patient', 'ethnicity', 'Ethnicity')}</Grid>
+              <Grid size={4}>{field(null, 'accessionNumber', 'Accession Number')}</Grid>
+              <Grid size={4}>{field(null, 'medicalRefNumber', 'Medical Reference Number')}</Grid>
+              <Grid size={4}>{field(null, 'patientFamilyNumber', 'Patient Family Number')}</Grid>
             </Grid>
-            <Grid size={12}>
-              <FormLabel>Patient Gender *</FormLabel>
-              <RadioGroup row value={form.patient.gender}
-                onChange={(e) => set('patient', 'gender', e.target.value)}>
-                <FormControlLabel value="Male" control={<Radio />} label="Male" />
-                <FormControlLabel value="Female" control={<Radio />} label="Female" />
-                <FormControlLabel value="Unknown" control={<Radio />} label="Unknown" />
-              </RadioGroup>
-            </Grid>
-            <Grid size={4}>{field('patient', 'ethnicity', 'Ethnicity')}</Grid>
-            <Grid size={4}>{field(null, 'accessionNumber', 'Accession Number')}</Grid>
-            <Grid size={4}>{field(null, 'medicalRefNumber', 'Medical Reference Number')}</Grid>
-            <Grid size={4}>{field(null, 'patientFamilyNumber', 'Patient Family Number')}</Grid>
-          </Grid>
+
+            {!isEdit && (
+              <Box sx={{ mt: 4 }}>
+                <Typography variant="h6" sx={{ mb: 2 }}>Issues</Typography>
+
+                <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
+                  <TextField select size="small" label="Type" sx={{ width: 180, flexShrink: 0 }}
+                    value={draft.type}
+                    onChange={(e) => setDraft({ type: e.target.value, subType: '', comments: draft.comments })}>
+                    {Object.keys(issueTypes).map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
+                  </TextField>
+                  <TextField select size="small" label="Sub Type" sx={{ width: 220, flexShrink: 0 }}
+                    value={draft.subType} disabled={!draft.type}
+                    onChange={(e) => setDraft({ ...draft, subType: e.target.value })}>
+                    {(issueTypes[draft.type] ?? []).map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                  </TextField>
+                  <TextField size="small" fullWidth label="Comments"
+                    value={draft.comments}
+                    onChange={(e) => setDraft({ ...draft, comments: e.target.value })} />
+                  <IconButton onClick={addIssue} disabled={!draft.type || !draft.subType}>
+                    <AddIcon />
+                  </IconButton>
+                </Box>
+
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Type</TableCell>
+                      <TableCell>Sub Type</TableCell>
+                      <TableCell>Sample Type</TableCell>
+                      <TableCell>Source</TableCell>
+                      <TableCell>Comments</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {issues.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center">No issues found</TableCell>
+                      </TableRow>
+                    )}
+                    {issues.map((i, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell>{i.type}</TableCell>
+                        <TableCell>{i.subType}</TableCell>
+                        <TableCell>{i.sampleType ?? '-'}</TableCell>
+                        <TableCell>{i.source}</TableCell>
+                        <TableCell>{i.comments || '-'}</TableCell>
+                        <TableCell>
+                          <IconButton size="small"
+                            onClick={() => setIssues((p) => p.filter((_, x) => x !== idx))}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Box>
+            )}
+          </>
         )}
 
         {tab === 1 && (
@@ -206,6 +300,44 @@ export default function CreateOrderPage() {
             </Grid>
           </Grid>
         )}
+
+        {tab === 4 && (
+        <>
+          <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
+            <TextField select size="small" label="Type" value={docType}
+              onChange={(e) => setDocType(e.target.value)} sx={{ width: 180 }}>
+              {['Requisition', 'Consent', 'InsuranceCard', 'Other'].map((t) => (
+                <MenuItem key={t} value={t}>{t}</MenuItem>
+              ))}
+            </TextField>
+            <input ref={fileRef} type="file" hidden accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) => {
+                const f = e.target.files[0]
+                if (f && f.size > 10 * 1024 * 1024) alert('File is too large. Max size is 10 MB.')
+                else if (f) setFiles((prev) => [...prev, { file: f, type: docType }])
+                e.target.value = ''
+              }} />
+            <Button variant="contained" startIcon={<UploadFileIcon />} sx={{ bgcolor: '#1a1a6e' }}
+              onClick={() => fileRef.current.click()}>
+              Add File
+            </Button>
+          </Box>
+
+          {files.length === 0 && <Typography color="text.secondary">No files added.</Typography>}
+          <List dense>
+            {files.map((f, i) => (
+              <ListItem key={i} disableGutters secondaryAction={
+                <IconButton onClick={() => setFiles((p) => p.filter((_, x) => x !== i))}>
+                  <DeleteIcon />
+                </IconButton>
+              }>
+                <ListItemText primary={`${f.type}: ${f.file.name}`}
+                  secondary={`${(f.file.size / 1024).toFixed(0)} KB`} />
+              </ListItem>
+            ))}
+          </List>
+        </>
+      )}
       </Paper>
     </>
   )

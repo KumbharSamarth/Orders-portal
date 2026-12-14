@@ -120,7 +120,24 @@ public class OrdersController : ControllerBase
         await _service.ArchiveAsync(id, CurrentUser)
             ? NoContent()
             : Conflict(new { message = "Only Accessioned or Cancelled orders can be archived." });
+            
+
+    [Authorize(Policy = "CanEdit")]
+    [HttpPost("{id}/issues")]
+    public async Task<IActionResult> AddIssue(string id, Issue issue)
+    {
+        if (string.IsNullOrWhiteSpace(issue.Type) || string.IsNullOrWhiteSpace(issue.SubType))
+            return BadRequest(new { message = "Issue type and subtype are required." });
+        return await _service.AddIssueAsync(id, issue, CurrentUser) ? NoContent() : NotFound();
     }
+
+    [Authorize(Policy = "CanEdit")]
+    [HttpPost("{id}/issues/{issueId}/resolve")]
+    public async Task<IActionResult> ResolveIssue(string id, string issueId) =>
+        await _service.ResolveIssueAsync(id, issueId) ? NoContent() : NotFound();
+}
+
+    
 
 public record FlagRequest(bool Flagged, string? Reason);
 public record NoteRequest(string Text);

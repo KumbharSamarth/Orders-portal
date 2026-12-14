@@ -12,6 +12,8 @@ public class OrdersDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderNote> OrderNotes => Set<OrderNote>();
     public DbSet<StatusChange> StatusHistory => Set<StatusChange>();
+    public DbSet<OrderDocument> OrderDocuments => Set<OrderDocument>();
+    public DbSet<Issue> Issues => Set<Issue>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
