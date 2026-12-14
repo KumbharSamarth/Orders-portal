@@ -45,6 +45,7 @@ public class OrdersController : ControllerBase
 
     // POST /api/orders
     [HttpPost]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> Create(Order order)
     {
         var created = await _service.CreateAsync(order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name); // real user after OAuth
@@ -53,6 +54,7 @@ public class OrdersController : ControllerBase
 
     // PUT /api/orders/{id}
     [HttpPut("{id}")]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> Update(string id, Order order)
     {
         var ok = await _service.UpdateAsync(id, order, user: User.FindFirst("name")?.Value ?? User.Identity?.Name);
@@ -61,6 +63,7 @@ public class OrdersController : ControllerBase
 
     // DELETE /api/orders/{id}
     [HttpDelete("{id}")]
+    [Authorize(Policy = "AdminOnly")] 
     public async Task<IActionResult> Delete(string id) =>
         await _service.SoftDeleteAsync(id) ? NoContent() : NotFound();
 
@@ -69,16 +72,19 @@ public class OrdersController : ControllerBase
         User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     [HttpPost("{id}/verify")]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> Verify(string id) =>
         await _service.VerifyAsync(id, CurrentUser)
             ? NoContent() : Conflict(new { message = "Order not found or not pending." });
 
     [HttpPost("{id}/flag")]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> Flag(string id, FlagRequest req) =>
         await _service.SetFlagAsync(id, req.Flagged, req.Reason, CurrentUser)
             ? NoContent() : NotFound();
 
     [HttpPost("{id}/notes")]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> AddNote(string id, NoteRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Text)) return BadRequest("Note text is required.");
@@ -87,6 +93,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id}/accession")]
+    [Authorize(Policy = "CanEdit")]
     public async Task<IActionResult> Accession(string id, AccessionRequest req)
     {
         var (ok, error) = await _service.AccessionAsync(id, req.AccessionNumber, CurrentUser);
@@ -94,6 +101,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id}/cancel")]
+    [Authorize(Policy = "AdminOnly")] 
     public async Task<IActionResult> Cancel(string id, CancelRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Reason))
@@ -105,6 +113,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id}/archive")]
+    [Authorize(Policy = "AdminOnly")] 
     public async Task<IActionResult> Archive(string id) =>
         await _service.ArchiveAsync(id, CurrentUser)
             ? NoContent()

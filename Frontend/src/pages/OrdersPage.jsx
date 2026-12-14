@@ -13,6 +13,7 @@ import ViewColumnIcon from '@mui/icons-material/ViewColumn'
 import FlagIcon from '@mui/icons-material/Flag'
 import NotesIcon from '@mui/icons-material/StickyNote2Outlined'
 import useApi from '../api/useApi'
+import useRoles from '../api/useRoles'
 
 const typeMap = { manual: 'Manual', digital: 'Digital' }
 const statusMap = { archived: 'Archived', cancelled: 'Cancelled', verified: 'Verified', accessioned: 'Accessioned' }
@@ -28,7 +29,7 @@ export default function OrdersPage() {
   const { kind } = useParams()
   const api = useApi()
   const navigate = useNavigate()
-
+  const { isAdmin, canEdit } = useRoles()
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['orders'] })
 
@@ -122,13 +123,13 @@ export default function OrdersPage() {
         const btn = { size: 'small', variant: 'contained', sx: { bgcolor: '#1a1a6e', mr: 1 } }
         return (
           <>
-            {s === 'Pending' && (
+            {canEdit && s === 'Pending' && (
               <Button {...btn} disabled={verifyMut.isPending}
                 onClick={() => verifyMut.mutate(p.row.id)}>
                 Verify
               </Button>
             )}
-            {s === 'Verified' && (
+            {canEdit && s === 'Verified' && (
               <Button {...btn} disabled={accessionMut.isPending}
                 onClick={() =>
                   p.row.accessionNumber
@@ -138,12 +139,12 @@ export default function OrdersPage() {
                 Accession
               </Button>
             )}
-            {['Pending', 'Verified'].includes(s) && (
+            {isAdmin && ['Pending', 'Verified'].includes(s) && (
               <Button {...btn} sx={{ ...btn.sx, bgcolor: '#d32f2f', '&:hover': { bgcolor: '#b71c1c' }}} onClick={() => setCancelTarget(p.row)}>
                 Cancel
               </Button>
             )}
-            {['Accessioned', 'Cancelled'].includes(s) && (
+            {isAdmin && ['Accessioned', 'Cancelled'].includes(s) && (
               <Button {...btn} disabled={archiveMut.isPending}
                 onClick={() => archiveMut.mutate(p.row.id)}>
                 Archive
@@ -156,7 +157,7 @@ export default function OrdersPage() {
     {
       field: 'isFlagged', headerName: 'Flag', width: 70, sortable: false,
       renderCell: (p) => (
-        <IconButton size="small"
+        <IconButton size="small" disabled={!canEdit}
           onClick={() => flagMut.mutate({ id: p.row.id, flagged: !p.row.isFlagged })}>
           <FlagIcon color={p.row.isFlagged ? 'error' : 'disabled'} />
         </IconButton>
@@ -214,9 +215,9 @@ export default function OrdersPage() {
           }}
         />
         <Button variant="outlined" onClick={runSearch}>Search</Button>
-        <Button variant="contained" startIcon={<AddIcon />} sx={{ whiteSpace: 'nowrap', flexShrink: 0, bgcolor: '#1a1a6e' }} onClick={() => navigate('/orders/create')}>
+        {canEdit && (<Button variant="contained" startIcon={<AddIcon />} sx={{ whiteSpace: 'nowrap', flexShrink: 0, bgcolor: '#1a1a6e' }} onClick={() => navigate('/orders/create')}>
           Create New Order
-        </Button>
+        </Button>)} 
         <Button
           variant="contained" startIcon={<ViewColumnIcon />} sx={{ whiteSpace: 'nowrap', flexShrink: 0, bgcolor: '#1a1a6e' }} onClick={(e) => setAnchorEl(e.currentTarget)}
         >

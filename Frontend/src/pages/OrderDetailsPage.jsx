@@ -5,6 +5,7 @@ import {
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import useApi from '../api/useApi'
+import useRoles from '../api/useRoles'
 
 const fmtDate = (s) => {
   if (!s) return '-'
@@ -33,6 +34,7 @@ export default function OrderDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const api = useApi()
+  const { canEdit } = useRoles()
 
   const { data: o, isLoading, error } = useQuery({
     queryKey: ['order', id],
@@ -54,7 +56,7 @@ export default function OrderDetailsPage() {
         </Typography>
         <Chip label={o.status} color="primary" />
         {o.isFlagged && <Chip label={`Flagged: ${o.flaggedReason ?? ''}`} color="error" />}
-        {['Pending', 'Verified'].includes(o.status) && (
+        {canEdit && ['Pending', 'Verified'].includes(o.status) && (
           <Button variant="contained" sx={{ bgcolor: '#1a1a6e', ml: 'auto' }}
             onClick={() => navigate(`/orders/${o.id}/edit`)}>
             Edit
