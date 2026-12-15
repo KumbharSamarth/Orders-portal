@@ -53,3 +53,5 @@ app.UseAuthorization();    // are you allowed? ([Authorize] rules)
 app.MapControllers();   // activates the controllers
 
 app.Run();
+
+public partial class Program { }
