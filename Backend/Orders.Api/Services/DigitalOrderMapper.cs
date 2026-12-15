@@ -19,7 +19,7 @@ public static class DigitalOrderMapper
         OrderType = OrderType.Digital,
         SourceSystem = r.SourceSystem.Trim(),
         ExternalOrderId = r.ExternalOrderId.Trim(),
-        MedicalRefNumber = r.MedicalRefNumber?.Trim(),
+        MedicalRefNumber = string.IsNullOrWhiteSpace(r.MedicalRefNumber) ? null : r.MedicalRefNumber.Trim(),
         CollectionDate = r.CollectionDate,
         Patient = new Patient
         {
