@@ -123,7 +123,12 @@ export default function CreateOrderPage() {
       if (failed.length) alert(`Order created, but these files failed to upload: ${failed.join(', ')}`)
       return created
     },
-    // onSuccess / onError unchanged
+    
+    onSuccess: () => {
+      if (!isEdit) {
+        navigate('/orders/manual');
+      }
+    },
   })
 
   const submit = () => {
