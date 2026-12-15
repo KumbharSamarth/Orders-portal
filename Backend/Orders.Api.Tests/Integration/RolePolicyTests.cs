@@ -136,7 +136,7 @@ public class RolePolicyTests
     public async Task Integration_CannotUseStaffEndpoints_Returns403(string method, string path) =>
         Assert.Equal(HttpStatusCode.Forbidden, await Send(method, path, "Integration"));
 
-    [Fact(Skip = "Known gap: any logged-in role can read orders. Remove Skip after adding a CanRead policy.")]
+    [Fact]
     public async Task Integration_CannotListOrders() =>
         Assert.Equal(HttpStatusCode.Forbidden, await Send("GET", "/api/orders", "Integration"));
 

@@ -26,6 +26,7 @@ public class DocumentsController : ControllerBase
     }
 
     [HttpGet("{docId:guid}")]
+    [Authorize(Policy = "CanRead")]
     public async Task<IActionResult> Download(Guid orderId, Guid docId)
     {
         var found = await _docs.GetAsync(orderId, docId);
