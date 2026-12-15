@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 .env
 
+.env.e2e
+playwright/.auth
+playwright-report
+test-results
