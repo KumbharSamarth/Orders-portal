@@ -82,6 +82,10 @@ namespace Orders.Api.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<string>("ExternalOrderId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("FlaggedBy")
                         .HasColumnType("text");
 
@@ -114,6 +118,10 @@ namespace Orders.Api.Migrations
                     b.Property<Guid>("ProviderId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -139,6 +147,9 @@ namespace Orders.Api.Migrations
                     b.HasIndex("PatientId");
 
                     b.HasIndex("ProviderId");
+
+                    b.HasIndex("SourceSystem", "ExternalOrderId")
+                        .IsUnique();
 
                     b.HasIndex("Status", "OrderType", "OrderedDate");
 

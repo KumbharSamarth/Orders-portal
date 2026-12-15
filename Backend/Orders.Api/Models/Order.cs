@@ -76,6 +76,8 @@ public class Order
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    public string? ExternalOrderId { get; set; }   // id from the hospital's system
+    public string? SourceSystem { get; set; }      // e.g. "BMGL-EHR"
 }
 
 public class OrderPayment

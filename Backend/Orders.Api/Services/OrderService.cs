@@ -118,7 +118,10 @@ public class OrderService
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
-            return (null, "That accession number already exists.");
+            var constraint = (ex.InnerException as PostgresException)?.ConstraintName ?? "";
+            return (null, constraint.Contains("ExternalOrderId")
+                ? "An order with this external id was already submitted."
+                : "That accession number already exists.");
         }
     }
 
