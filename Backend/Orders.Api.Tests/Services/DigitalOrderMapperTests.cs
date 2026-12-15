@@ -63,4 +63,13 @@ public class DigitalOrderMapperTests
         Assert.False(order.IsFlagged);
         Assert.Null(order.AccessionNumber);
     }
+
+    [Fact]
+    public void ToOrder_BlankMedicalRef_BecomesNull()
+    {
+        var r = Valid();
+        r.MedicalRefNumber = "   ";
+
+        Assert.Null(DigitalOrderMapper.ToOrder(r).MedicalRefNumber);
+    }
 }
