@@ -17,6 +17,7 @@ public class OrdersController : ControllerBase
 
     // GET /api/orders?status=Pending&type=Manual&search=john&page=1&pageSize=100
     [HttpGet]
+    [Authorize(Policy = "CanRead")]
     public async Task<IActionResult> GetAll(
         [FromQuery] OrderStatus? status,
         [FromQuery] OrderType? type,
@@ -37,6 +38,7 @@ public class OrdersController : ControllerBase
 
     // GET /api/orders/{id}
     [HttpGet("{id}")]
+    [Authorize(Policy = "CanRead")]
     public async Task<IActionResult> GetById(string id)
     {
         var order = await _service.GetByIdAsync(id);
